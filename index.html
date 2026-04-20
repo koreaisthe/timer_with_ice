@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ICE TIMER</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e14;
+    --surface: #0f1520;
+    --ice-blue: #a8d8f0;
+    --ice-light: #ddf0fc;
+    --ice-shadow: #4a8fbe;
+    --water: #5eb8e8;
+    --water-drop: #7ecef4;
+    --splash: #b8e4f9;
+    --text: #e8f4fc;
+    --muted: #4a6880;
+    --btn-bg: #162030;
+    --btn-border: #1e3448;
+    --accent: #38b4e8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Background atmospheric glow */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -30%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(56,180,232,0.04) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Title */
+  .title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 11px;
+    letter-spacing: 0.5em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  /* Canvas wrapper */
+  .canvas-wrapper {
+    position: relative;
+    border: 1px solid rgba(56,180,232,0.12);
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px rgba(168,216,240,0.04),
+      0 20px 60px rgba(0,0,0,0.6),
+      inset 0 1px 0 rgba(168,216,240,0.06);
+  }
+
+  canvas {
+    display: block;
+  }
+
+  /* Time display */
+  .time-display {
+    font-family: 'DM Serif Display', serif;
+    font-size: 64px;
+    color: var(--text);
+    letter-spacing: -0.02em;
+    line-height: 1;
+    text-align: center;
+    min-width: 200px;
+  }
+
+  .time-display .unit {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.3em;
+    display: block;
+    margin-top: 6px;
+    text-align: center;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    border: 1px solid var(--btn-border);
+    background: var(--btn-bg);
+    color: var(--muted);
+    padding: 10px 24px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(56,180,232,0);
+    transition: background 0.2s ease;
+  }
+
+  .btn:hover {
+    border-color: rgba(56,180,232,0.35);
+    color: var(--accent);
+  }
+
+  .btn:hover::after {
+    background: rgba(56,180,232,0.04);
+  }
+
+  .btn:active {
+    transform: scale(0.98);
+  }
+
+  .btn.primary {
+    border-color: rgba(56,180,232,0.3);
+    background: rgba(56,180,232,0.08);
+    color: var(--accent);
+  }
+
+  .btn.primary:hover {
+    border-color: rgba(56,180,232,0.6);
+    background: rgba(56,180,232,0.14);
+  }
+
+  /* Duration selector */
+  .duration-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .dur-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    border: 1px solid var(--btn-border);
+    background: transparent;
+    color: var(--muted);
+    padding: 6px 14px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s ease;
+  }
+
+  .dur-btn:hover, .dur-btn.active {
+    border-color: rgba(56,180,232,0.3);
+    color: var(--accent);
+    background: rgba(56,180,232,0.06);
+  }
+
+  /* Subtle bottom line */
+  .footer-line {
+    font-size: 9px;
+    color: rgba(74,104,128,0.4);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+  }
+
+  /* Time input section */
+  .time-input-section {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    padding: 16px 20px;
+    background: rgba(56,180,232,0.03);
+    border: 1px solid rgba(56,180,232,0.1);
+    border-radius: 4px;
+  }
+
+  .time-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .time-input-group label {
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .time-input-group input {
+    font-family: 'DM Mono', monospace;
+    font-size: 18px;
+    background: var(--surface);
+    border: 1px solid var(--btn-border);
+    color: var(--text);
+    padding: 6px 10px;
+    width: 60px;
+    text-align: center;
+    border-radius: 2px;
+    transition: all 0.2s ease;
+  }
+
+  .time-input-group input:focus {
+    outline: none;
+    border-color: rgba(56,180,232,0.4);
+    background: rgba(56,180,232,0.05);
+  }
+
+  .set-time-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    border: 1px solid rgba(56,180,232,0.3);
+    background: rgba(56,180,232,0.08);
+    color: var(--accent);
+    padding: 8px 16px;
+    cursor: pointer;
+    border-radius: 2px;
+    margin-top: 16px;
+    transition: all 0.2s ease;
+  }
+
+  .set-time-btn:hover {
+    border-color: rgba(56,180,232,0.5);
+    background: rgba(56,180,232,0.12);
+  }
+
+  /* Cup section */
+  .cup-section {
+    display: flex;
+    gap: 32px;
+    align-items: flex-start;
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid rgba(56,180,232,0.08);
+    width: 100%;
+    max-width: 800px;
+  }
+
+  .cup-display {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .cup-title {
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+  }
+
+  .cup-container {
+    position: relative;
+    width: 80px;
+    height: 120px;
+    border: 2px solid rgba(56,180,232,0.3);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    background: rgba(15,21,32,0.5);
+    overflow: hidden;
+  }
+
+  .cup-water {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(
+      to top,
+      rgba(56,180,232,0.6) 0%,
+      rgba(94,184,232,0.4) 50%,
+      rgba(126,206,244,0.2) 100%
+    );
+    transition: height 0.5s ease;
+    border-radius: 0 0 6px 6px;
+  }
+
+  .cup-amount {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text);
+    margin-top: 4px;
+  }
+
+  /* Task tracking section */
+  .task-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .task-input-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .task-name-input {
+    flex: 1;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    background: var(--surface);
+    border: 1px solid var(--btn-border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 2px;
+    transition: all 0.2s ease;
+  }
+
+  .task-name-input:focus {
+    outline: none;
+    border-color: rgba(56,180,232,0.4);
+  }
+
+  .add-task-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    border: 1px solid rgba(56,180,232,0.3);
+    background: rgba(56,180,232,0.08);
+    color: var(--accent);
+    padding: 8px 16px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s ease;
+  }
+
+  .add-task-btn:hover {
+    border-color: rgba(56,180,232,0.5);
+    background: rgba(56,180,232,0.12);
+  }
+
+  .add-task-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  .task-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+    padding-right: 8px;
+  }
+
+  .task-list::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .task-list::-webkit-scrollbar-track {
+    background: rgba(56,180,232,0.05);
+  }
+
+  .task-list::-webkit-scrollbar-thumb {
+    background: rgba(56,180,232,0.2);
+    border-radius: 2px;
+  }
+
+  .task-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: rgba(56,180,232,0.04);
+    border: 1px solid rgba(56,180,232,0.12);
+    border-radius: 2px;
+    transition: all 0.2s ease;
+  }
+
+  .task-item:hover {
+    background: rgba(56,180,232,0.06);
+    border-color: rgba(56,180,232,0.2);
+  }
+
+  .task-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .task-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+  }
+
+  .task-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .task-water-bar {
+    height: 4px;
+    background: rgba(56,180,232,0.2);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+
+  .task-water-fill {
+    height: 100%;
+    background: linear-gradient(to right, rgba(56,180,232,0.6), rgba(94,184,232,0.8));
+    border-radius: 2px;
+    transition: width 0.3s ease;
+  }
+
+  .task-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  .task-btn {
+    font-size: 9px;
+    padding: 4px 8px;
+    border: 1px solid var(--btn-border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s ease;
+  }
+
+  .task-btn:hover {
+    border-color: rgba(56,180,232,0.3);
+    color: var(--accent);
+  }
+
+  .task-btn.delete:hover {
+    border-color: rgba(232,88,56,0.4);
+    color: #e85838;
+  }
+
+  .total-summary {
+    margin-top: 16px;
+    padding: 12px;
+    background: rgba(56,180,232,0.06);
+    border: 1px solid rgba(56,180,232,0.15);
+    border-radius: 2px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text);
+  }
+
+  /* Drag cup styles */
+  .cup-display {
+    user-select: none;
+  }
+
+  .cup-container {
+    cursor: grab;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .cup-container:hover {
+    box-shadow: 0 0 12px rgba(56,180,232,0.25);
+  }
+
+  .cup-container.has-water {
+    cursor: grab;
+  }
+
+  .cup-container.dragging {
+    cursor: grabbing;
+    opacity: 0;
+  }
+
+  .drag-ghost {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+    width: 80px;
+    height: 120px;
+    border: 2px solid rgba(56,180,232,0.6);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    background: rgba(15,21,32,0.85);
+    overflow: hidden;
+    box-shadow: 0 0 20px rgba(56,180,232,0.3);
+    transition: transform 0.05s ease;
+    transform-origin: top center;
+  }
+
+  .drag-ghost.tilting {
+    transform: rotate(-35deg);
+  }
+
+  .drag-ghost .cup-water {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(
+      to top,
+      rgba(56,180,232,0.7) 0%,
+      rgba(94,184,232,0.5) 50%,
+      rgba(126,206,244,0.25) 100%
+    );
+    border-radius: 0 0 6px 6px;
+    transition: height 0.3s ease;
+  }
+
+  .task-item.drop-target {
+    border-color: rgba(56,180,232,0.7) !important;
+    background: rgba(56,180,232,0.15) !important;
+    box-shadow: 0 0 14px rgba(56,180,232,0.2);
+  }
+
+  .task-item.pour-splash {
+    animation: pourFlash 0.5s ease;
+  }
+
+  @keyframes pourFlash {
+    0%   { background: rgba(56,180,232,0.35); }
+    100% { background: rgba(56,180,232,0.04); }
+  }
+
+  .drag-hint {
+    font-size: 9px;
+    color: rgba(74,104,128,0.6);
+    letter-spacing: 0.2em;
+    text-align: center;
+    margin-top: 4px;
+    text-transform: uppercase;
+  }
+
+  .drag-hint.active {
+    color: var(--accent);
+    opacity: 0.8;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="title">Ice Timer</div>
+
+  <div class="time-input-section">
+    <div class="time-input-group">
+      <label>Hours</label>
+      <input type="number" id="hoursInput" min="0" max="23" value="0">
+    </div>
+    <div class="time-input-group">
+      <label>Minutes</label>
+      <input type="number" id="minutesInput" min="0" max="59" value="25">
+    </div>
+    <div class="time-input-group">
+      <label>Seconds</label>
+      <input type="number" id="secondsInput" min="0" max="59" value="0">
+    </div>
+    <button class="set-time-btn" id="setTimeBtn">Set Time</button>
+  </div>
+
+  <div class="canvas-wrapper">
+    <canvas id="c" width="340" height="320"></canvas>
+  </div>
+
+  <div class="time-display">
+    <span id="timeNum">25:00</span>
+    <span class="unit">remaining</span>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="resetBtn">Reset</button>
+    <button class="btn primary" id="startBtn">Start</button>
+    <button class="btn" id="pauseBtn" style="display:none">Pause</button>
+  </div>
+
+  <div class="cup-section">
+    <div class="cup-display">
+      <div class="cup-title">Current Session</div>
+      <div class="cup-container" id="cupContainer">
+        <div class="cup-water" id="cupWater" style="height: 0%"></div>
+      </div>
+      <div class="cup-amount" id="cupAmount">0s</div>
+      <div class="drag-hint" id="dragHint">drag to task</div>
+    </div>
+
+    <div class="task-section">
+      <div class="task-input-row">
+        <input type="text" class="task-name-input" id="taskNameInput" placeholder="Enter task name...">
+        <button class="add-task-btn" id="addTaskBtn">+ New Task</button>
+      </div>
+      <div class="task-list" id="taskList"></div>
+      <div class="total-summary" id="totalSummary">
+        Total tracked time: 0h 0m 0s
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-line">time · flows · like · water</div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// Timer state
+let TOTAL = 1500;
+let remaining = TOTAL;
+let running = false;
+let intervalId = null;
+let animId = null;
+
+// Cup tracking
+let sessionElapsed = 0; // seconds elapsed in current session
+let tasks = []; // {name, time, id}
+let selectedTaskId = null;
+
+// Particles
+let drops = [];
+let splashes = [];
+
+// Ice box geometry
+const BOX_X = 60, BOX_Y = 40;
+const BOX_W = 220, BOX_H = 200;
+const BOX_BOTTOM = BOX_Y + BOX_H; // y=240
+
+function getProgress() {
+  return 1 - remaining / TOTAL;
+}
+
+// Ice bottom y: starts at BOX_Y (full), ends at BOX_BOTTOM (empty)
+function getIceBottomY() {
+  const p = getProgress();
+  return BOX_Y + BOX_H * p;
+}
+
+// --- DROP PARTICLE ---
+function spawnDrop() {
+  const p = getProgress();
+  if (p >= 1) return;
+
+  const iceBottom = getIceBottomY();
+
+  // Edge-biased x
+  let x;
+  const r = Math.random();
+  if (r < 0.35) {
+    // left cluster
+    x = BOX_X + Math.random() * 30;
+  } else if (r < 0.7) {
+    // right cluster
+    x = BOX_X + BOX_W - Math.random() * 30;
+  } else {
+    // interior
+    x = BOX_X + 30 + Math.random() * (BOX_W - 60);
+  }
+
+  const size = 1.5 + Math.random() * 2.5;
+  drops.push({
+    x,
+    y: iceBottom,
+    vx: (Math.random() - 0.5) * 0.6,
+    vy: 0.5 + Math.random() * 1.5,
+    size,
+    alpha: 0.7 + Math.random() * 0.3,
+    life: 1.0,
+  });
+}
+
+function updateDrops() {
+  const gravity = 0.18;
+  const newDrops = [];
+  for (const d of drops) {
+    d.vy += gravity;
+    d.x += d.vx;
+    d.y += d.vy;
+    d.life -= 0.008;
+
+    if (d.y >= BOX_BOTTOM) {
+      spawnSplash(d.x, BOX_BOTTOM, d.size);
+    } else if (d.life > 0) {
+      newDrops.push(d);
+    }
+  }
+  drops = newDrops;
+}
+
+// --- SPLASH PARTICLE ---
+function spawnSplash(x, y, sourceSize) {
+  const count = Math.floor(3 + sourceSize * 2);
+  for (let i = 0; i < count; i++) {
+    const angle = -Math.PI + (Math.random() * Math.PI); // mostly up/sideways
+    const speed = 1 + Math.random() * 3;
+    splashes.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 2,
+      size: 0.8 + Math.random() * 1.2,
+      life: 1.0,
+      decay: 0.04 + Math.random() * 0.04,
+    });
+  }
+}
+
+function updateSplashes() {
+  const gravity = 0.15;
+  const newSplashes = [];
+  for (const s of splashes) {
+    s.vy += gravity;
+    s.x += s.vx;
+    s.y += s.vy;
+    s.life -= s.decay;
+    if (s.life > 0) newSplashes.push(s);
+  }
+  splashes = newSplashes;
+}
+
+// --- RENDER ---
+function drawIce() {
+  const p = getProgress();
+  const iceTop = BOX_Y;
+  const iceBottom = getIceBottomY();
+  const iceH = iceBottom - iceTop;
+
+  if (iceH <= 0) return;
+
+  // Main ice body
+  const grad = ctx.createLinearGradient(BOX_X, iceTop, BOX_X + BOX_W, iceBottom);
+  grad.addColorStop(0,   'rgba(180,228,252,0.18)');
+  grad.addColorStop(0.3, 'rgba(140,210,248,0.28)');
+  grad.addColorStop(0.7, 'rgba(100,190,240,0.22)');
+  grad.addColorStop(1,   'rgba(60,160,220,0.30)');
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(BOX_X, iceTop, BOX_W, iceH);
+  ctx.clip();
+
+  ctx.fillStyle = grad;
+  ctx.fillRect(BOX_X, iceTop, BOX_W, iceH);
+
+  // Crack / facet lines
+  ctx.strokeStyle = 'rgba(200,238,255,0.12)';
+  ctx.lineWidth = 1;
+  // horizontal lines
+  for (let i = 1; i < 5; i++) {
+    const ly = iceTop + (iceH / 5) * i;
+    ctx.beginPath();
+    ctx.moveTo(BOX_X, ly);
+    ctx.lineTo(BOX_X + BOX_W, ly + (Math.sin(i * 2.4) * 6));
+    ctx.stroke();
+  }
+  // vertical lines
+  for (let i = 1; i < 4; i++) {
+    const lx = BOX_X + (BOX_W / 4) * i;
+    ctx.beginPath();
+    ctx.moveTo(lx + Math.sin(i) * 4, iceTop);
+    ctx.lineTo(lx - Math.sin(i) * 4, iceBottom);
+    ctx.stroke();
+  }
+
+  // Top surface shimmer
+  const shimmer = ctx.createLinearGradient(BOX_X, iceTop, BOX_X + BOX_W, iceTop + 8);
+  shimmer.addColorStop(0, 'rgba(255,255,255,0.0)');
+  shimmer.addColorStop(0.4, 'rgba(220,245,255,0.25)');
+  shimmer.addColorStop(1, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = shimmer;
+  ctx.fillRect(BOX_X, iceTop, BOX_W, 8);
+
+  ctx.restore();
+
+  // Bottom dripping edge
+  ctx.save();
+  ctx.strokeStyle = 'rgba(120,200,240,0.5)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(BOX_X, iceBottom);
+
+  // wavy bottom
+  const segments = 20;
+  for (let i = 0; i <= segments; i++) {
+    const fx = BOX_X + (BOX_W / segments) * i;
+    const wave = Math.sin(i * 0.8 + Date.now() * 0.002) * 1.5;
+    i === 0
+      ? ctx.moveTo(fx, iceBottom + wave)
+      : ctx.lineTo(fx, iceBottom + wave);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // Box border
+  ctx.strokeStyle = 'rgba(56,180,232,0.15)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(BOX_X, BOX_Y, BOX_W, BOX_H);
+}
+
+function drawDrops() {
+  for (const d of drops) {
+    ctx.save();
+    ctx.globalAlpha = d.alpha * d.life;
+
+    // Teardrop shape
+    ctx.beginPath();
+    ctx.arc(d.x, d.y + d.size * 0.3, d.size, 0, Math.PI * 2);
+    const dg = ctx.createRadialGradient(
+      d.x - d.size * 0.3, d.y, 0,
+      d.x, d.y + d.size * 0.3, d.size
+    );
+    dg.addColorStop(0, 'rgba(220,244,255,0.9)');
+    dg.addColorStop(0.6, 'rgba(94,184,232,0.8)');
+    dg.addColorStop(1, 'rgba(30,130,200,0.4)');
+    ctx.fillStyle = dg;
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawSplashes() {
+  for (const s of splashes) {
+    ctx.save();
+    ctx.globalAlpha = s.life * 0.7;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(140,220,255,0.8)';
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawGround() {
+  // Subtle water pool at bottom
+  const p = getProgress();
+  if (p < 0.05) return;
+
+  const poolH = Math.min(p * 18, 16);
+  const poolY = BOX_BOTTOM - poolH;
+
+  const pg = ctx.createLinearGradient(BOX_X, poolY, BOX_X, BOX_BOTTOM);
+  pg.addColorStop(0, 'rgba(56,180,232,0.0)');
+  pg.addColorStop(1, 'rgba(56,180,232,0.15)');
+
+  ctx.fillStyle = pg;
+  ctx.fillRect(BOX_X, poolY, BOX_W, poolH);
+
+  // Surface ripple line
+  ctx.strokeStyle = 'rgba(140,220,255,0.2)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(BOX_X, poolY);
+  ctx.lineTo(BOX_X + BOX_W, poolY);
+  ctx.stroke();
+}
+
+let spawnTimer = 0;
+function render() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Subtle vignette background
+  const bg = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, W * 0.8);
+  bg.addColorStop(0, 'rgba(15,21,32,0)');
+  bg.addColorStop(1, 'rgba(5,8,12,0.5)');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  drawGround();
+  drawIce();
+  updateDrops();
+  updateSplashes();
+  drawDrops();
+  drawSplashes();
+
+  // Spawn drops when running
+  if (running) {
+    spawnTimer++;
+    const p = getProgress();
+    // Spawn more drops as progress increases
+    const rate = Math.max(3, 18 - p * 14);
+    if (spawnTimer >= rate) {
+      spawnDrop();
+      if (Math.random() < 0.4) spawnDrop();
+      spawnTimer = 0;
+    }
+  }
+
+  animId = requestAnimationFrame(render);
+}
+
+// --- TIMER ---
+function startTimer() {
+  if (running || remaining <= 0) return;
+  running = true;
+  document.getElementById('startBtn').style.display = 'none';
+  document.getElementById('pauseBtn').style.display = '';
+
+  intervalId = setInterval(() => {
+    remaining--;
+    sessionElapsed++;
+    updateDisplay();
+    updateCup();
+    if (remaining <= 0) {
+      remaining = 0;
+      pauseTimer();
+    }
+  }, 1000);
+}
+
+function pauseTimer() {
+  running = false;
+  clearInterval(intervalId);
+  document.getElementById('startBtn').style.display = '';
+  document.getElementById('pauseBtn').style.display = 'none';
+  if (remaining <= 0) {
+    document.getElementById('startBtn').disabled = true;
+  }
+}
+
+function resetTimer() {
+  pauseTimer();
+  remaining = TOTAL;
+  drops = [];
+  splashes = [];
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('startBtn').style.display = '';
+  document.getElementById('pauseBtn').style.display = 'none';
+  updateDisplay();
+}
+
+function updateDisplay() {
+  const h = Math.floor(remaining / 3600);
+  const m = Math.floor((remaining % 3600) / 60);
+  const s = remaining % 60;
+  
+  let timeStr = '';
+  if (h > 0) {
+    timeStr = String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  } else {
+    timeStr = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  }
+  
+  document.getElementById('timeNum').textContent = timeStr;
+}
+
+// --- CUP & TASK MANAGEMENT ---
+function updateCup() {
+  const cupPercent = Math.min((sessionElapsed / TOTAL) * 100, 100);
+  document.getElementById('cupWater').style.height = cupPercent + '%';
+  
+  const h = Math.floor(sessionElapsed / 3600);
+  const m = Math.floor((sessionElapsed % 3600) / 60);
+  const s = sessionElapsed % 60;
+  
+  let timeStr = '';
+  if (h > 0) timeStr += h + 'h ';
+  if (m > 0) timeStr += m + 'm ';
+  timeStr += s + 's';
+  
+  document.getElementById('cupAmount').textContent = timeStr;
+  
+  // Update drag hint
+  const hint = document.getElementById('dragHint');
+  const cup = document.getElementById('cupContainer');
+  if (sessionElapsed > 0) {
+    hint.classList.add('active');
+    cup.classList.add('has-water');
+  } else {
+    hint.classList.remove('active');
+    cup.classList.remove('has-water');
+  }
+}
+
+function addTask() {
+  const input = document.getElementById('taskNameInput');
+  const name = input.value.trim();
+  if (!name) return;
+  
+  const task = {
+    id: Date.now(),
+    name: name,
+    time: 0
+  };
+  
+  tasks.push(task);
+  input.value = '';
+  renderTasks();
+  saveTasks();
+}
+
+function selectTask(id) {
+  selectedTaskId = id;
+  renderTasks();
+}
+
+function pourWaterToTask(taskId) {
+  if (sessionElapsed === 0) return;
+  
+  const task = tasks.find(t => t.id === taskId);
+  if (!task) return;
+  
+  task.time += sessionElapsed;
+  sessionElapsed = 0;
+  
+  updateCup();
+  renderTasks();
+  saveTasks();
+}
+
+// --- DRAG AND DROP ---
+let dragGhost = null;
+let dragOverTaskId = null;
+
+function initDragDrop() {
+  const cupEl = document.getElementById('cupContainer');
+
+  cupEl.addEventListener('mousedown', onDragStart);
+  cupEl.addEventListener('touchstart', onTouchStart, { passive: false });
+}
+
+function createGhost(waterPercent) {
+  const ghost = document.createElement('div');
+  ghost.className = 'drag-ghost';
+  ghost.innerHTML = `<div class="cup-water" style="height: ${waterPercent}%"></div>`;
+  document.body.appendChild(ghost);
+  return ghost;
+}
+
+function positionGhost(ghost, x, y) {
+  ghost.style.left = (x - 40) + 'px';
+  ghost.style.top  = (y - 60) + 'px';
+}
+
+function getTaskElementAt(x, y) {
+  const items = document.querySelectorAll('.task-item');
+  for (const el of items) {
+    const r = el.getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+      return el;
+    }
+  }
+  return null;
+}
+
+function clearDropTargets() {
+  document.querySelectorAll('.task-item.drop-target').forEach(el => el.classList.remove('drop-target'));
+}
+
+// Mouse drag
+function onDragStart(e) {
+  if (sessionElapsed === 0) return;
+  e.preventDefault();
+
+  const cup = document.getElementById('cupContainer');
+  cup.classList.add('dragging');
+
+  const waterPercent = Math.min((sessionElapsed / TOTAL) * 100, 100);
+  dragGhost = createGhost(waterPercent);
+  positionGhost(dragGhost, e.clientX, e.clientY);
+
+  function onMove(e) {
+    positionGhost(dragGhost, e.clientX, e.clientY);
+
+    clearDropTargets();
+    const taskEl = getTaskElementAt(e.clientX, e.clientY);
+    if (taskEl) {
+      taskEl.classList.add('drop-target');
+      dragGhost.classList.add('tilting');
+      dragOverTaskId = parseInt(taskEl.dataset.taskId);
+    } else {
+      dragGhost.classList.remove('tilting');
+      dragOverTaskId = null;
+    }
+  }
+
+  function onUp(e) {
+    cup.classList.remove('dragging');
+    clearDropTargets();
+    dragGhost.remove();
+    dragGhost = null;
+
+    const taskEl = getTaskElementAt(e.clientX, e.clientY);
+    if (taskEl) {
+      const id = parseInt(taskEl.dataset.taskId);
+      pourWaterToTask(id);
+      taskEl.classList.add('pour-splash');
+      setTimeout(() => taskEl.classList.remove('pour-splash'), 500);
+    }
+    dragOverTaskId = null;
+
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+  }
+
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+}
+
+// Touch drag
+function onTouchStart(e) {
+  if (sessionElapsed === 0) return;
+  e.preventDefault();
+
+  const touch = e.touches[0];
+  const cup = document.getElementById('cupContainer');
+  cup.classList.add('dragging');
+
+  const waterPercent = Math.min((sessionElapsed / TOTAL) * 100, 100);
+  dragGhost = createGhost(waterPercent);
+  positionGhost(dragGhost, touch.clientX, touch.clientY);
+
+  function onMove(e) {
+    const t = e.touches[0];
+    positionGhost(dragGhost, t.clientX, t.clientY);
+
+    clearDropTargets();
+    const taskEl = getTaskElementAt(t.clientX, t.clientY);
+    if (taskEl) {
+      taskEl.classList.add('drop-target');
+      dragGhost.classList.add('tilting');
+      dragOverTaskId = parseInt(taskEl.dataset.taskId);
+    } else {
+      dragGhost.classList.remove('tilting');
+      dragOverTaskId = null;
+    }
+  }
+
+  function onEnd(e) {
+    cup.classList.remove('dragging');
+    clearDropTargets();
+    dragGhost.remove();
+    dragGhost = null;
+
+    const t = e.changedTouches[0];
+    const taskEl = getTaskElementAt(t.clientX, t.clientY);
+    if (taskEl) {
+      const id = parseInt(taskEl.dataset.taskId);
+      pourWaterToTask(id);
+      taskEl.classList.add('pour-splash');
+      setTimeout(() => taskEl.classList.remove('pour-splash'), 500);
+    }
+    dragOverTaskId = null;
+
+    document.removeEventListener('touchmove', onMove);
+    document.removeEventListener('touchend', onEnd);
+  }
+
+  document.addEventListener('touchmove', onMove, { passive: false });
+  document.addEventListener('touchend', onEnd);
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  if (selectedTaskId === id) selectedTaskId = null;
+  renderTasks();
+  saveTasks();
+}
+
+function renderTasks() {
+  const container = document.getElementById('taskList');
+  const totalTime = tasks.reduce((sum, t) => sum + t.time, 0);
+  const maxTime = Math.max(...tasks.map(t => t.time), 1);
+  
+  container.innerHTML = tasks.map(task => {
+    const h = Math.floor(task.time / 3600);
+    const m = Math.floor((task.time % 3600) / 60);
+    const s = task.time % 60;
+    
+    let timeStr = '';
+    if (h > 0) timeStr += h + 'h ';
+    if (m > 0) timeStr += m + 'm ';
+    timeStr += s + 's';
+    
+    const selected = '';
+    const barWidth = (task.time / maxTime) * 100;
+    
+    return `
+      <div class="task-item" data-task-id="${task.id}" style="${selected}">
+        <div class="task-info" style="flex: 1;">
+          <div class="task-name">${task.name}</div>
+          <div class="task-time">${timeStr}</div>
+          <div class="task-water-bar">
+            <div class="task-water-fill" style="width: ${barWidth}%"></div>
+          </div>
+        </div>
+        <div class="task-actions">
+          <button class="task-btn delete" onclick="event.stopPropagation(); deleteTask(${task.id})">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+  
+  // Update total summary
+  const totalH = Math.floor(totalTime / 3600);
+  const totalM = Math.floor((totalTime % 3600) / 60);
+  const totalS = totalTime % 60;
+  document.getElementById('totalSummary').textContent = 
+    `Total tracked time: ${totalH}h ${totalM}m ${totalS}s`;
+}
+
+function saveTasks() {
+  localStorage.setItem('icetimer_tasks', JSON.stringify(tasks));
+}
+
+function loadTasks() {
+  const saved = localStorage.getItem('icetimer_tasks');
+  if (saved) {
+    tasks = JSON.parse(saved);
+    renderTasks();
+  }
+}
+
+// --- CUSTOM TIME INPUT ---
+function setCustomTime() {
+  const h = parseInt(document.getElementById('hoursInput').value) || 0;
+  const m = parseInt(document.getElementById('minutesInput').value) || 0;
+  const s = parseInt(document.getElementById('secondsInput').value) || 0;
+  
+  TOTAL = h * 3600 + m * 60 + s;
+  if (TOTAL === 0) TOTAL = 1;
+  
+  resetTimer();
+}
+
+// --- BUTTON EVENTS ---
+document.getElementById('startBtn').addEventListener('click', startTimer);
+document.getElementById('pauseBtn').addEventListener('click', pauseTimer);
+document.getElementById('resetBtn').addEventListener('click', resetTimer);
+document.getElementById('setTimeBtn').addEventListener('click', setCustomTime);
+document.getElementById('addTaskBtn').addEventListener('click', addTask);
+
+document.getElementById('taskNameInput').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') addTask();
+});
+
+// Init drag-and-drop
+initDragDrop();
+
+// Start animation
+render();
+updateDisplay();
+updateCup();
+loadTasks();
+</script>
+</body>
+</html>
